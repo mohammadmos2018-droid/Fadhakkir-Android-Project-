@@ -1,0 +1,57 @@
+name: Build Fadhakkir APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Locate project directory
+        id: locate
+        run: |
+          if [ -f "settings.gradle.kts" ]; then
+            echo "dir=." >> $GITHUB_OUTPUT
+          elif [ -f "Fadhakkir/settings.gradle.kts" ]; then
+            echo "dir=Fadhakkir" >> $GITHUB_OUTPUT
+          else
+            echo "لم يتم العثور على ملفات المشروع!"
+            ls -la
+            exit 1
+          fi
+
+      - name: Bundle KFGQPC Uthmanic Script (Hafs) font
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: |
+          mkdir -p app/src/main/assets/fonts
+          if [ ! -f app/src/main/assets/fonts/uthmanic_hafs.ttf ]; then
+            curl -fsSL -o app/src/main/assets/fonts/uthmanic_hafs.ttf \
+              "https://raw.githubusercontent.com/thetruetruth/quran-data-kfgqpc/main/hafs/font/hafs.18.ttf" || true
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Debug APK
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload Ready-to-Install Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fadhakkir-debug-apk
+          path: ${{ steps.locate.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
